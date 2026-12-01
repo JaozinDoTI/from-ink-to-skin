@@ -1,0 +1,46 @@
+name: Publicar GitHub Pages
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Preparar código-fonte
+        shell: bash
+        run: |
+          if [ ! -f package-lock.json ]; then
+            printf '%s  %s\n' f13c02c1ee7233a38bb3a7671ccd65ec82c76099cfcff41672a1ca6fc9fad5ca ink-source.zip | sha256sum --check
+            unzip -q ink-source.zip -d "$RUNNER_TEMP/ink-source"
+            rsync -a --exclude='/.github/' "$RUNNER_TEMP/ink-source/from-ink-to-skin/" ./
+          fi
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - run: npm run build:pages
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+      - id: deployment
+        uses: actions/deploy-pages@v4
